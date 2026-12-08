@@ -106,7 +106,7 @@ class Beam:
         """
         if check_bound(self.rct) == (True, True):
             self.rct.move_ip(self.vx, self.vy)
-            screen.blit(self.img, self.rct)   
+            screen.blit(self.img, self.rct)
 
 
 class Bomb:
@@ -172,6 +172,7 @@ def main():
                     # ビームと爆弾が衝突したら両方を消滅させる
                     beam = None
                     bomb = None
+                    bird.change_img(6, screen)
 
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
