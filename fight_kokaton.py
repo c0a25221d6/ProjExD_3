@@ -36,7 +36,7 @@ class Bird:
         pg.K_RIGHT: (+5, 0),
     }
     img0 = pg.transform.rotozoom(pg.image.load("fig/3.png"), 0, 0.9)
-    img = pg.transform.flip(img0, True, False)  # デフォルトのこうかとん（右向き）
+    img = pg.transform.flip(img0, True, False)  # （右向き）
     imgs = {  # 0度から反時計回りに定義
         (+5, 0): img,  # 右
         (+5, -5): pg.transform.rotozoom(img, 45, 0.9),  # 右上
@@ -124,7 +124,9 @@ class Bomb:
         pg.draw.circle(self.img, color, (rad, rad), rad)
         self.img.set_colorkey((0, 0, 0))
         self.rct = self.img.get_rect()
-        self.rct.center = random.randint(0, WIDTH), random.randint(0, HEIGHT)
+        # 初期中心座標を0〜WIDTH/HEIGHTにすると画面端ギリギリに生成された際に最初から画面外判定となり，
+        # 毎フレーム速度反転を繰り返して画面端に留まってしまうため，爆弾の半径(rad)分だけ内側に範囲を制限する
+        self.rct.center = random.randint(rad, WIDTH - rad), random.randint(rad, HEIGHT - rad)
         self.vx, self.vy = +5, +5
 
     def update(self, screen: pg.Surface):
@@ -141,7 +143,8 @@ class Bomb:
         screen.blit(self.img, self.rct)
 
 
-# 追加機能1 ここから
+#追加機能1
+# 点数管理と画面描画を1つの部品にまとめ，main()をシンプルに保つためクラス化
 class Score:
     """
     打ち落とした爆弾の数を表示するスコアクラス
@@ -150,21 +153,23 @@ class Score:
         """
         スコア表示用のフォント・色・初期値を設定する
         """
-        self.fonto = pg.font.Font(None, 50)  # フォント
-        self.color = (0, 0, 255)  # 文字色 青
-        self.score = 0  # スコア初期値
+        self.fonto = pg.font.Font(None, 50)  # フォント設定
+        self.color = (0, 0, 255)  # 青設定
+        self.score = 0  # ゲーム開始時は0点なので0で初期化
+        # 文字列は直接貼れない、render()で画像（Surface）に変換
         self.img = self.fonto.render(f"Score: {self.score}", 0, self.color)
-        self.rct = self.img.get_rect()
-        self.rct.center = (100, HEIGHT - 50)  # 画面左下に配置
+        self.rct = self.img.get_rect()  # 座標指定で配置しやすくするためRectを取得
+        self.rct.center = (100, HEIGHT - 50)  # 画面左下の指定位置に中心座標を合わせる
 
     def update(self, screen: pg.Surface):
         """
-        現在のスコアを表示させる文字列Surfaceを生成し画面に描画
+        現在のスコアを表示させる文字列Surfaceを生成し，画面に描画する
         引数 screen：画面Surface
         """
+        # 点数が増えたときに表示も更新するため，最新スコアの文字列Surfaceを再生成
         self.img = self.fonto.render(f"Score: {self.score}", 0, self.color)
-        screen.blit(self.img, self.rct)
-# 追加機能 ここまで 
+        screen.blit(self.img, self.rct)  # 生成したスコア画像を画面の指定位置に転送して表示
+#追加機能1ここまで
 
 
 def main():
@@ -174,7 +179,8 @@ def main():
     bird = Bird((300, 200))
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
     beam = None  # ゲーム初期化時にはビームは存在しない
-    score = Score()  # 【追加機能1】Scoreインスタンスの生成
+    # ループ内で作ると毎フレーム0点に戻るため，ゲーム開始前に1回だけ生成する
+    score = Score()
     clock = pg.time.Clock()
     tmr = 0
     while True:
@@ -204,7 +210,7 @@ def main():
                     beam = None
                     bombs[i] = None
                     bird.change_img(6, screen)
-                    score.score += 1  # 【追加機能1】爆弾を打ち落としたらスコアアップ（1点）
+                    score.score += 1  # 爆弾を撃ち落とした瞬間だけ1点加算する
 
         bombs = [bomb for bomb in bombs if bomb is not None]
 
@@ -214,7 +220,8 @@ def main():
             beam.update(screen)   
         for bomb in bombs:
             bomb.update(screen)
-        score.update(screen)  # 【追加機能1】updateメソッドを呼び出してスコアを描画
+        # 先に描画した背景（bg_img）に塗りつぶされないよう，画面更新の直前でスコアを描画する
+        score.update(screen)
         pg.display.update()
         tmr += 1
         clock.tick(50)
